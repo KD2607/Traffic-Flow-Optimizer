@@ -78,17 +78,23 @@ function randomBetween(min: number, max: number) {
   return Math.random() * (max - min) + min;
 }
 
-// LP: Proportional green-time allocation based on queue lengths
+// LP: Squared-weight priority — heavier roads get disproportionately more green time
 function solveLP(): { nsDur: number; ewDur: number } {
   const qNS = carsWaiting.North + carsWaiting.South;
   const qEW = carsWaiting.East + carsWaiting.West;
-  const total = qNS + qEW;
 
-  if (total === 0) {
+  if (qNS === 0 && qEW === 0) {
     return { nsDur: CYCLE_DURATION / 2, ewDur: CYCLE_DURATION / 2 };
   }
 
-  const rawNS = (qNS / total) * CYCLE_DURATION;
+  // Squared weighting: heavier side gets disproportionately more green time.
+  // e.g. NS=60, EW=20 → weights 3600 vs 400 → NS gets ~90% of cycle
+  // vs linear: NS=60, EW=20 → NS gets 75% of cycle
+  const wNS = qNS * qNS;
+  const wEW = qEW * qEW;
+  const wTotal = wNS + wEW;
+
+  const rawNS = (wNS / wTotal) * CYCLE_DURATION;
   const nsDur = Math.max(MIN_PHASE_DURATION, Math.min(MAX_PHASE_DURATION, Math.round(rawNS)));
   const ewDur = Math.max(MIN_PHASE_DURATION, Math.min(MAX_PHASE_DURATION, CYCLE_DURATION - nsDur));
   return { nsDur, ewDur };
