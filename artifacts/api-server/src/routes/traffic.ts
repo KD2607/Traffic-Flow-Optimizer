@@ -242,18 +242,22 @@ function simulationTick() {
     carsWaiting[road] = Math.max(0, carsWaiting[road] - departed);
   }
 
-  // Cars arrive at ALL roads (random arrivals)
+  // Cars always arrive at RED roads — they queue up regardless of signal state.
+  // Green roads also get arrivals in auto mode (realistic cross-traffic).
+  const MIN_RED_ARRIVAL = 0.8; // guaranteed minimum cars/s joining a red queue
+  for (const road of redRoads) {
+    // Guaranteed floor + random top-up so the queue visibly grows every tick
+    const arrivals = MIN_RED_ARRIVAL + Math.random() * arrivalRates[road];
+    carsWaiting[road] = Math.min(200, carsWaiting[road] + arrivals);
+  }
+
   if (!isManual || manualPending) {
-    for (const road of ROADS) {
+    // Green roads also get arrivals in auto mode
+    for (const road of greenRoads) {
       const arrivals = Math.random() * arrivalRates[road];
       carsWaiting[road] = Math.min(200, carsWaiting[road] + arrivals);
     }
     manualPending = false;
-  } else {
-    // In manual mode, only add small trickle to red roads so they don't empty
-    for (const road of redRoads) {
-      carsWaiting[road] = Math.min(200, carsWaiting[road] + Math.random() * 0.5);
-    }
   }
 
   // Countdown phase timer
