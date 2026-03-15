@@ -1,15 +1,16 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: AI Traffic Signal Simulator API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: traffic
+    description: Traffic simulation operations
 paths:
   /healthz:
     get:
@@ -24,6 +25,45 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /traffic/state:
+    get:
+      operationId: getTrafficState
+      tags: [traffic]
+      summary: Get current traffic state
+      description: Returns the current traffic matrix, constraints, optimization result, and signal timings
+      responses:
+        "200":
+          description: Current traffic state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrafficState"
+  /traffic/update:
+    post:
+      operationId: updateTraffic
+      tags: [traffic]
+      summary: Trigger a traffic update
+      description: Randomly updates traffic data and re-runs optimization
+      responses:
+        "200":
+          description: Updated traffic state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrafficState"
+  /traffic/stream:
+    get:
+      operationId: streamTraffic
+      tags: [traffic]
+      summary: Stream traffic updates via SSE
+      description: Server-sent events stream of traffic state updates every 3 seconds
+      responses:
+        "200":
+          description: SSE stream
+          content:
+            text/event-stream:
+              schema:
+                type: string
 components:
   schemas:
     HealthStatus:
@@ -33,4 +73,87 @@ components:
           type: string
       required:
         - status
-
+    RoadName:
+      type: string
+      enum: [North, South, East, West]
+    TrafficMatrix:
+      type: object
+      description: 4x4 matrix of traffic flows. Keys are source roads, values are objects with destination road keys and car counts.
+      properties:
+        North:
+          $ref: "#/components/schemas/RoadFlows"
+        South:
+          $ref: "#/components/schemas/RoadFlows"
+        East:
+          $ref: "#/components/schemas/RoadFlows"
+        West:
+          $ref: "#/components/schemas/RoadFlows"
+      required: [North, South, East, West]
+    RoadFlows:
+      type: object
+      properties:
+        North:
+          type: number
+        South:
+          type: number
+        East:
+          type: number
+        West:
+          type: number
+      required: [North, South, East, West]
+    Constraint:
+      type: object
+      properties:
+        road:
+          type: string
+        equation:
+          type: string
+        waiting:
+          type: number
+        description:
+          type: string
+      required: [road, equation, waiting, description]
+    SignalTiming:
+      type: object
+      properties:
+        road:
+          type: string
+        greenTime:
+          type: number
+        carsAllowed:
+          type: number
+        phase:
+          type: string
+      required: [road, greenTime, carsAllowed, phase]
+    OptimizationResult:
+      type: object
+      properties:
+        status:
+          type: string
+        totalThroughput:
+          type: number
+        carsAllowed:
+          $ref: "#/components/schemas/RoadFlows"
+      required: [status, totalThroughput, carsAllowed]
+    TrafficState:
+      type: object
+      properties:
+        timestamp:
+          type: string
+        matrix:
+          $ref: "#/components/schemas/TrafficMatrix"
+        carsWaiting:
+          $ref: "#/components/schemas/RoadFlows"
+        constraints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Constraint"
+        optimization:
+          $ref: "#/components/schemas/OptimizationResult"
+        signalTimings:
+          type: array
+          items:
+            $ref: "#/components/schemas/SignalTiming"
+        cycleNumber:
+          type: number
+      required: [timestamp, matrix, carsWaiting, constraints, optimization, signalTimings, cycleNumber]

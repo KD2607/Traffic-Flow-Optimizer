@@ -1,0 +1,10 @@
+packages:
+  "framer-motion": "For smooth animations of numbers and layout transitions"
+  "date-fns": "For formatting timestamps"
+  "clsx": "Utility for constructing className strings conditionally"
+  "tailwind-merge": "Utility for merging tailwind classes without style conflicts"
+
+images:
+  - path: "artifacts/traffic-sim/public/images/bg-grid.png"
+    description: "A very subtle, dark tech-inspired grid pattern with soft glowing cyan and blue nodes on intersections, suitable for a dashboard background. Completely abstract, no text."
+    aspect_ratio: "16:9"
