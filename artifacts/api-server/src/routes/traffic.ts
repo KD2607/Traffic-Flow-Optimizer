@@ -78,7 +78,7 @@ function randomBetween(min: number, max: number) {
   return Math.random() * (max - min) + min;
 }
 
-// LP: Squared-weight priority — heavier roads get disproportionately more green time
+// LP: Squared-weight priority + emergency override for warning-level queues
 function solveLP(): { nsDur: number; ewDur: number } {
   const qNS = carsWaiting.North + carsWaiting.South;
   const qEW = carsWaiting.East + carsWaiting.West;
@@ -87,9 +87,19 @@ function solveLP(): { nsDur: number; ewDur: number } {
     return { nsDur: CYCLE_DURATION / 2, ewDur: CYCLE_DURATION / 2 };
   }
 
-  // Squared weighting: heavier side gets disproportionately more green time.
-  // e.g. NS=60, EW=20 → weights 3600 vs 400 → NS gets ~90% of cycle
-  // vs linear: NS=60, EW=20 → NS gets 75% of cycle
+  const nsWarning = carsWaiting.North > HIGH_WAIT_THRESHOLD || carsWaiting.South > HIGH_WAIT_THRESHOLD;
+  const ewWarning = carsWaiting.East > HIGH_WAIT_THRESHOLD || carsWaiting.West > HIGH_WAIT_THRESHOLD;
+
+  // Emergency override: if one side is in warning and the other is not,
+  // give the warned side maximum green time immediately
+  if (nsWarning && !ewWarning) {
+    return { nsDur: MAX_PHASE_DURATION, ewDur: MIN_PHASE_DURATION };
+  }
+  if (ewWarning && !nsWarning) {
+    return { nsDur: MIN_PHASE_DURATION, ewDur: MAX_PHASE_DURATION };
+  }
+
+  // Both in warning or neither: use squared weighting to still favour the heavier side
   const wNS = qNS * qNS;
   const wEW = qEW * qEW;
   const wTotal = wNS + wEW;
@@ -225,9 +235,21 @@ function simulationTick() {
   // Countdown phase timer
   phaseTimeRemaining -= 1;
 
-  // Switch phase when timer expires
+  // ── Emergency preempt ───────────────────────────────────────────────────────
+  // If a RED road hits warning level AND the current phase has served its
+  // minimum time, cut it short immediately and switch to rescue the heavy side.
+  const currentPhaseDur = currentPhase === "A" ? nsDuration : ewDuration;
+  const timeServed = currentPhaseDur - phaseTimeRemaining;
+  if (timeServed >= MIN_PHASE_DURATION && phaseTimeRemaining > 0) {
+    const redRoadWarning = redRoads.some(r => carsWaiting[r] > HIGH_WAIT_THRESHOLD);
+    if (redRoadWarning) {
+      phaseTimeRemaining = 0; // force immediate phase switch below
+    }
+  }
+
+  // Switch phase when timer expires (or was forced to 0 by preempt above)
   if (phaseTimeRemaining <= 0) {
-    // Re-solve LP for next cycle
+    // Re-solve LP for next cycle (uses emergency override if warning active)
     const { nsDur, ewDur } = solveLP();
     nsDuration = nsDur;
     ewDuration = ewDur;
