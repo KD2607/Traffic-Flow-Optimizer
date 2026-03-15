@@ -1,16 +1,17 @@
 import { useState, useEffect } from "react";
-import { useGetTrafficState, useUpdateTraffic } from "@workspace/api-client-react";
-import type { TrafficState } from "@workspace/api-client-react";
+import { useGetTrafficState, useUpdateTraffic, useSubmitManualTraffic, useResumeAutoTraffic } from "@workspace/api-client-react";
+import type { TrafficState, ManualTrafficInput } from "@workspace/api-client-react";
 
 export function useLiveTraffic() {
   const { data: initialData, isLoading: isInitialLoading, error: initialError } = useGetTrafficState();
   const [liveData, setLiveData] = useState<TrafficState | null>(null);
   const [sseError, setSseError] = useState<boolean>(false);
-  
+
   const updateMutation = useUpdateTraffic();
+  const manualMutation = useSubmitManualTraffic();
+  const resumeMutation = useResumeAutoTraffic();
 
   useEffect(() => {
-    // Connect to SSE stream
     const eventSource = new EventSource("/api/traffic/stream");
 
     eventSource.onmessage = (event) => {
@@ -24,9 +25,7 @@ export function useLiveTraffic() {
     };
 
     eventSource.onerror = () => {
-      console.error("SSE connection error");
       setSseError(true);
-      // EventSource automatically tries to reconnect, but we mark error state
     };
 
     return () => {
@@ -37,22 +36,40 @@ export function useLiveTraffic() {
   const handleManualUpdate = async () => {
     try {
       const newData = await updateMutation.mutateAsync(undefined);
-      // Immediately reflect manual update
       setLiveData(newData);
     } catch (err) {
       console.error("Failed manual update:", err);
     }
   };
 
-  // Live data takes precedence over initial query once available
+  const handleManualInput = async (input: ManualTrafficInput) => {
+    try {
+      const newData = await manualMutation.mutateAsync(input);
+      setLiveData(newData);
+    } catch (err) {
+      console.error("Failed manual input:", err);
+    }
+  };
+
+  const handleResumeAuto = async () => {
+    try {
+      const newData = await resumeMutation.mutateAsync(undefined);
+      setLiveData(newData);
+    } catch (err) {
+      console.error("Failed resume auto:", err);
+    }
+  };
+
   const currentData = liveData || initialData;
 
   return {
     data: currentData,
     isLoading: isInitialLoading && !currentData,
-    isUpdating: updateMutation.isPending,
+    isUpdating: updateMutation.isPending || manualMutation.isPending || resumeMutation.isPending,
     isSseConnected: !sseError,
     error: initialError,
-    triggerUpdate: handleManualUpdate
+    triggerUpdate: handleManualUpdate,
+    submitManualInput: handleManualInput,
+    resumeAuto: handleResumeAuto,
   };
 }

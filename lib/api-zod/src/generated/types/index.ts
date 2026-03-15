@@ -8,9 +8,9 @@
 
 export * from "./constraint";
 export * from "./healthStatus";
+export * from "./manualTrafficInput";
 export * from "./optimizationResult";
 export * from "./roadFlows";
-export * from "./roadName";
 export * from "./signalTiming";
 export * from "./trafficMatrix";
 export * from "./trafficState";

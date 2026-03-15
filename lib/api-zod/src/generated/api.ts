@@ -8,7 +8,6 @@
 import * as zod from "zod";
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({
@@ -16,41 +15,36 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * Returns the current traffic matrix, constraints, optimization result, and signal timings
  * @summary Get current traffic state
  */
 export const GetTrafficStateResponse = zod.object({
   timestamp: zod.string(),
-  matrix: zod
-    .object({
-      North: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-      South: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-      East: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-      West: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-    })
-    .describe(
-      "4x4 matrix of traffic flows. Keys are source roads, values are objects with destination road keys and car counts.",
-    ),
+  matrix: zod.object({
+    North: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    South: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    East: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    West: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+  }),
   carsWaiting: zod.object({
     North: zod.number(),
     South: zod.number(),
@@ -81,47 +75,44 @@ export const GetTrafficStateResponse = zod.object({
       greenTime: zod.number(),
       carsAllowed: zod.number(),
       phase: zod.string(),
+      waitWarning: zod.boolean(),
     }),
   ),
   cycleNumber: zod.number(),
+  isManual: zod.boolean(),
 });
 
 /**
- * Randomly updates traffic data and re-runs optimization
- * @summary Trigger a traffic update
+ * @summary Trigger a random traffic update
  */
 export const UpdateTrafficResponse = zod.object({
   timestamp: zod.string(),
-  matrix: zod
-    .object({
-      North: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-      South: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-      East: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-      West: zod.object({
-        North: zod.number(),
-        South: zod.number(),
-        East: zod.number(),
-        West: zod.number(),
-      }),
-    })
-    .describe(
-      "4x4 matrix of traffic flows. Keys are source roads, values are objects with destination road keys and car counts.",
-    ),
+  matrix: zod.object({
+    North: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    South: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    East: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    West: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+  }),
   carsWaiting: zod.object({
     North: zod.number(),
     South: zod.number(),
@@ -152,7 +143,160 @@ export const UpdateTrafficResponse = zod.object({
       greenTime: zod.number(),
       carsAllowed: zod.number(),
       phase: zod.string(),
+      waitWarning: zod.boolean(),
     }),
   ),
   cycleNumber: zod.number(),
+  isManual: zod.boolean(),
+});
+
+/**
+ * @summary Submit manual car counts and get optimized signal plan
+ */
+export const submitManualTrafficBodyNorthMin = 0;
+
+export const submitManualTrafficBodySouthMin = 0;
+
+export const submitManualTrafficBodyEastMin = 0;
+
+export const submitManualTrafficBodyWestMin = 0;
+
+export const SubmitManualTrafficBody = zod.object({
+  North: zod.number().min(submitManualTrafficBodyNorthMin),
+  South: zod.number().min(submitManualTrafficBodySouthMin),
+  East: zod.number().min(submitManualTrafficBodyEastMin),
+  West: zod.number().min(submitManualTrafficBodyWestMin),
+});
+
+export const SubmitManualTrafficResponse = zod.object({
+  timestamp: zod.string(),
+  matrix: zod.object({
+    North: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    South: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    East: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    West: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+  }),
+  carsWaiting: zod.object({
+    North: zod.number(),
+    South: zod.number(),
+    East: zod.number(),
+    West: zod.number(),
+  }),
+  constraints: zod.array(
+    zod.object({
+      road: zod.string(),
+      equation: zod.string(),
+      waiting: zod.number(),
+      description: zod.string(),
+    }),
+  ),
+  optimization: zod.object({
+    status: zod.string(),
+    totalThroughput: zod.number(),
+    carsAllowed: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+  }),
+  signalTimings: zod.array(
+    zod.object({
+      road: zod.string(),
+      greenTime: zod.number(),
+      carsAllowed: zod.number(),
+      phase: zod.string(),
+      waitWarning: zod.boolean(),
+    }),
+  ),
+  cycleNumber: zod.number(),
+  isManual: zod.boolean(),
+});
+
+/**
+ * @summary Resume automatic random traffic simulation
+ */
+export const ResumeAutoTrafficResponse = zod.object({
+  timestamp: zod.string(),
+  matrix: zod.object({
+    North: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    South: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    East: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+    West: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+  }),
+  carsWaiting: zod.object({
+    North: zod.number(),
+    South: zod.number(),
+    East: zod.number(),
+    West: zod.number(),
+  }),
+  constraints: zod.array(
+    zod.object({
+      road: zod.string(),
+      equation: zod.string(),
+      waiting: zod.number(),
+      description: zod.string(),
+    }),
+  ),
+  optimization: zod.object({
+    status: zod.string(),
+    totalThroughput: zod.number(),
+    carsAllowed: zod.object({
+      North: zod.number(),
+      South: zod.number(),
+      East: zod.number(),
+      West: zod.number(),
+    }),
+  }),
+  signalTimings: zod.array(
+    zod.object({
+      road: zod.string(),
+      greenTime: zod.number(),
+      carsAllowed: zod.number(),
+      phase: zod.string(),
+      waitWarning: zod.boolean(),
+    }),
+  ),
+  cycleNumber: zod.number(),
+  isManual: zod.boolean(),
 });

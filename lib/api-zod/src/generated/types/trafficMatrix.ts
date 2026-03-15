@@ -7,9 +7,6 @@
  */
 import type { RoadFlows } from "./roadFlows";
 
-/**
- * 4x4 matrix of traffic flows. Keys are source roads, values are objects with destination road keys and car counts.
- */
 export interface TrafficMatrix {
   North: RoadFlows;
   South: RoadFlows;

@@ -17,7 +17,6 @@ paths:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -30,7 +29,6 @@ paths:
       operationId: getTrafficState
       tags: [traffic]
       summary: Get current traffic state
-      description: Returns the current traffic matrix, constraints, optimization result, and signal timings
       responses:
         "200":
           description: Current traffic state
@@ -42,11 +40,40 @@ paths:
     post:
       operationId: updateTraffic
       tags: [traffic]
-      summary: Trigger a traffic update
-      description: Randomly updates traffic data and re-runs optimization
+      summary: Trigger a random traffic update
       responses:
         "200":
           description: Updated traffic state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrafficState"
+  /traffic/manual:
+    post:
+      operationId: submitManualTraffic
+      tags: [traffic]
+      summary: Submit manual car counts and get optimized signal plan
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualTrafficInput"
+      responses:
+        "200":
+          description: Optimized traffic state based on manual input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TrafficState"
+  /traffic/resume-auto:
+    post:
+      operationId: resumeAutoTraffic
+      tags: [traffic]
+      summary: Resume automatic random traffic simulation
+      responses:
+        "200":
+          description: New auto traffic state
           content:
             application/json:
               schema:
@@ -56,7 +83,6 @@ paths:
       operationId: streamTraffic
       tags: [traffic]
       summary: Stream traffic updates via SSE
-      description: Server-sent events stream of traffic state updates every 3 seconds
       responses:
         "200":
           description: SSE stream
@@ -71,23 +97,22 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
-    RoadName:
-      type: string
-      enum: [North, South, East, West]
-    TrafficMatrix:
+      required: [status]
+    ManualTrafficInput:
       type: object
-      description: 4x4 matrix of traffic flows. Keys are source roads, values are objects with destination road keys and car counts.
       properties:
         North:
-          $ref: "#/components/schemas/RoadFlows"
+          type: number
+          minimum: 0
         South:
-          $ref: "#/components/schemas/RoadFlows"
+          type: number
+          minimum: 0
         East:
-          $ref: "#/components/schemas/RoadFlows"
+          type: number
+          minimum: 0
         West:
-          $ref: "#/components/schemas/RoadFlows"
+          type: number
+          minimum: 0
       required: [North, South, East, West]
     RoadFlows:
       type: object
@@ -100,6 +125,18 @@ components:
           type: number
         West:
           type: number
+      required: [North, South, East, West]
+    TrafficMatrix:
+      type: object
+      properties:
+        North:
+          $ref: "#/components/schemas/RoadFlows"
+        South:
+          $ref: "#/components/schemas/RoadFlows"
+        East:
+          $ref: "#/components/schemas/RoadFlows"
+        West:
+          $ref: "#/components/schemas/RoadFlows"
       required: [North, South, East, West]
     Constraint:
       type: object
@@ -124,7 +161,9 @@ components:
           type: number
         phase:
           type: string
-      required: [road, greenTime, carsAllowed, phase]
+        waitWarning:
+          type: boolean
+      required: [road, greenTime, carsAllowed, phase, waitWarning]
     OptimizationResult:
       type: object
       properties:
@@ -156,4 +195,6 @@ components:
             $ref: "#/components/schemas/SignalTiming"
         cycleNumber:
           type: number
-      required: [timestamp, matrix, carsWaiting, constraints, optimization, signalTimings, cycleNumber]
+        isManual:
+          type: boolean
+      required: [timestamp, matrix, carsWaiting, constraints, optimization, signalTimings, cycleNumber, isManual]

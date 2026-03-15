@@ -16,10 +16,14 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
-import type { HealthStatus, TrafficState } from "./api.schemas";
+import type {
+  HealthStatus,
+  ManualTrafficInput,
+  TrafficState,
+} from "./api.schemas";
 
 import { customFetch } from "../custom-fetch";
-import type { ErrorType } from "../custom-fetch";
+import type { ErrorType, BodyType } from "../custom-fetch";
 
 type AwaitedInput<T> = PromiseLike<T> | T;
 
@@ -28,7 +32,6 @@ type Awaited<O> = O extends AwaitedInput<infer T> ? T : never;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 /**
- * Returns server health status
  * @summary Health check
  */
 export const getHealthCheckUrl = () => {
@@ -104,7 +107,6 @@ export function useHealthCheck<
 }
 
 /**
- * Returns the current traffic matrix, constraints, optimization result, and signal timings
  * @summary Get current traffic state
  */
 export const getGetTrafficStateUrl = () => {
@@ -180,8 +182,7 @@ export function useGetTrafficState<
 }
 
 /**
- * Randomly updates traffic data and re-runs optimization
- * @summary Trigger a traffic update
+ * @summary Trigger a random traffic update
  */
 export const getUpdateTrafficUrl = () => {
   return `/api/traffic/update`;
@@ -239,7 +240,7 @@ export type UpdateTrafficMutationResult = NonNullable<
 export type UpdateTrafficMutationError = ErrorType<unknown>;
 
 /**
- * @summary Trigger a traffic update
+ * @summary Trigger a random traffic update
  */
 export const useUpdateTraffic = <
   TError = ErrorType<unknown>,
@@ -262,7 +263,173 @@ export const useUpdateTraffic = <
 };
 
 /**
- * Server-sent events stream of traffic state updates every 3 seconds
+ * @summary Submit manual car counts and get optimized signal plan
+ */
+export const getSubmitManualTrafficUrl = () => {
+  return `/api/traffic/manual`;
+};
+
+export const submitManualTraffic = async (
+  manualTrafficInput: ManualTrafficInput,
+  options?: RequestInit,
+): Promise<TrafficState> => {
+  return customFetch<TrafficState>(getSubmitManualTrafficUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(manualTrafficInput),
+  });
+};
+
+export const getSubmitManualTrafficMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitManualTraffic>>,
+    TError,
+    { data: BodyType<ManualTrafficInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitManualTraffic>>,
+  TError,
+  { data: BodyType<ManualTrafficInput> },
+  TContext
+> => {
+  const mutationKey = ["submitManualTraffic"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitManualTraffic>>,
+    { data: BodyType<ManualTrafficInput> }
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return submitManualTraffic(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitManualTrafficMutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitManualTraffic>>
+>;
+export type SubmitManualTrafficMutationBody = BodyType<ManualTrafficInput>;
+export type SubmitManualTrafficMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Submit manual car counts and get optimized signal plan
+ */
+export const useSubmitManualTraffic = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitManualTraffic>>,
+    TError,
+    { data: BodyType<ManualTrafficInput> },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof submitManualTraffic>>,
+  TError,
+  { data: BodyType<ManualTrafficInput> },
+  TContext
+> => {
+  return useMutation(getSubmitManualTrafficMutationOptions(options));
+};
+
+/**
+ * @summary Resume automatic random traffic simulation
+ */
+export const getResumeAutoTrafficUrl = () => {
+  return `/api/traffic/resume-auto`;
+};
+
+export const resumeAutoTraffic = async (
+  options?: RequestInit,
+): Promise<TrafficState> => {
+  return customFetch<TrafficState>(getResumeAutoTrafficUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getResumeAutoTrafficMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeAutoTraffic>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof resumeAutoTraffic>>,
+  TError,
+  void,
+  TContext
+> => {
+  const mutationKey = ["resumeAutoTraffic"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof resumeAutoTraffic>>,
+    void
+  > = () => {
+    return resumeAutoTraffic(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ResumeAutoTrafficMutationResult = NonNullable<
+  Awaited<ReturnType<typeof resumeAutoTraffic>>
+>;
+
+export type ResumeAutoTrafficMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Resume automatic random traffic simulation
+ */
+export const useResumeAutoTraffic = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof resumeAutoTraffic>>,
+    TError,
+    void,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof resumeAutoTraffic>>,
+  TError,
+  void,
+  TContext
+> => {
+  return useMutation(getResumeAutoTrafficMutationOptions(options));
+};
+
+/**
  * @summary Stream traffic updates via SSE
  */
 export const getStreamTrafficUrl = () => {

@@ -9,14 +9,16 @@ export interface HealthStatus {
   status: string;
 }
 
-export type RoadName = (typeof RoadName)[keyof typeof RoadName];
-
-export const RoadName = {
-  North: "North",
-  South: "South",
-  East: "East",
-  West: "West",
-} as const;
+export interface ManualTrafficInput {
+  /** @minimum 0 */
+  North: number;
+  /** @minimum 0 */
+  South: number;
+  /** @minimum 0 */
+  East: number;
+  /** @minimum 0 */
+  West: number;
+}
 
 export interface RoadFlows {
   North: number;
@@ -25,9 +27,6 @@ export interface RoadFlows {
   West: number;
 }
 
-/**
- * 4x4 matrix of traffic flows. Keys are source roads, values are objects with destination road keys and car counts.
- */
 export interface TrafficMatrix {
   North: RoadFlows;
   South: RoadFlows;
@@ -47,6 +46,7 @@ export interface SignalTiming {
   greenTime: number;
   carsAllowed: number;
   phase: string;
+  waitWarning: boolean;
 }
 
 export interface OptimizationResult {
@@ -63,4 +63,5 @@ export interface TrafficState {
   optimization: OptimizationResult;
   signalTimings: SignalTiming[];
   cycleNumber: number;
+  isManual: boolean;
 }

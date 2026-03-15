@@ -19,4 +19,5 @@ export interface TrafficState {
   optimization: OptimizationResult;
   signalTimings: SignalTiming[];
   cycleNumber: number;
+  isManual: boolean;
 }

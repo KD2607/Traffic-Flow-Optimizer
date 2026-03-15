@@ -11,4 +11,5 @@ export interface SignalTiming {
   greenTime: number;
   carsAllowed: number;
   phase: string;
+  waitWarning: boolean;
 }
