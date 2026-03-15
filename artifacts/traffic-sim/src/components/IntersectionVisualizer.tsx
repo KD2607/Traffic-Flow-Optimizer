@@ -26,7 +26,7 @@ function TrafficLight({ isGreen }: { isGreen: boolean }) {
 export function IntersectionVisualizer({ state }: Props) {
   const getSignal = (road: string) => state.signalTimings.find(s => s.road === road);
 
-  const isPhaseA = state.optimization.phaseName.startsWith("Phase A");
+  const isPhaseA = (state.optimization.phaseName ?? "Phase A").startsWith("Phase A");
 
   const RoadBox = ({
     road,

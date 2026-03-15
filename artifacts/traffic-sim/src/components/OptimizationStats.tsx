@@ -3,10 +3,13 @@ import { Activity, TrendingUp, Timer, ArrowLeftRight } from "lucide-react";
 import { AnimatedNumber } from "./AnimatedNumber";
 
 export function OptimizationStats({ opt }: { opt: OptimizationResult }) {
-  const isPhaseA = opt.phaseName.startsWith("Phase A");
-  const progressPct = isPhaseA
-    ? (1 - opt.phaseTimeRemaining / opt.nsDuration) * 100
-    : (1 - opt.phaseTimeRemaining / opt.ewDuration) * 100;
+  const phaseName = opt.phaseName ?? "Phase A — N+S Green";
+  const isPhaseA = phaseName.startsWith("Phase A");
+  const nsDur = opt.nsDuration ?? 30;
+  const ewDur = opt.ewDuration ?? 30;
+  const remaining = opt.phaseTimeRemaining ?? 30;
+  const currentDur = isPhaseA ? nsDur : ewDur;
+  const progressPct = Math.max(2, Math.min(100, (remaining / currentDur) * 100));
 
   return (
     <div className="space-y-4">
@@ -18,24 +21,24 @@ export function OptimizationStats({ opt }: { opt: OptimizationResult }) {
             <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Active Phase</span>
           </div>
           <span className="font-mono text-2xl font-bold text-foreground tabular-nums">
-            <AnimatedNumber value={opt.phaseTimeRemaining} />s
+            <AnimatedNumber value={remaining} />s
           </span>
         </div>
 
-        <div className="text-base font-bold text-foreground mb-3">{opt.phaseName}</div>
+        <div className="text-base font-bold text-foreground mb-3">{phaseName}</div>
 
-        {/* Progress bar */}
+        {/* Countdown progress bar — shrinks as time runs out */}
         <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
           <div
             className="h-full rounded-full bg-emerald-400 transition-all duration-1000"
-            style={{ width: `${Math.max(2, 100 - progressPct)}%` }}
+            style={{ width: `${progressPct}%` }}
           />
         </div>
 
         {/* NS / EW split labels */}
         <div className="flex justify-between mt-2 text-xs text-muted-foreground font-mono">
-          <span className={isPhaseA ? "text-emerald-400 font-bold" : ""}>N+S: {opt.nsDuration}s</span>
-          <span className={!isPhaseA ? "text-emerald-400 font-bold" : ""}>E+W: {opt.ewDuration}s</span>
+          <span className={isPhaseA ? "text-emerald-400 font-bold" : ""}>N+S: {nsDur}s</span>
+          <span className={!isPhaseA ? "text-emerald-400 font-bold" : ""}>E+W: {ewDur}s</span>
         </div>
       </div>
 
@@ -70,25 +73,25 @@ export function OptimizationStats({ opt }: { opt: OptimizationResult }) {
       <div className="glass-panel p-4 rounded-2xl">
         <div className="flex items-center gap-2 mb-3">
           <ArrowLeftRight className="w-4 h-4 text-primary" />
-          <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">LP Green Time Allocation</span>
+          <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">LP Green Time Split</span>
         </div>
         <div className="flex gap-1 h-6 rounded-full overflow-hidden">
           <div
             className="h-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white transition-all duration-700"
-            style={{ width: `${(opt.nsDuration / (opt.nsDuration + opt.ewDuration)) * 100}%` }}
+            style={{ width: `${(nsDur / (nsDur + ewDur)) * 100}%` }}
           >
             N+S
           </div>
           <div
             className="h-full bg-blue-500 flex items-center justify-center text-xs font-bold text-white transition-all duration-700"
-            style={{ width: `${(opt.ewDuration / (opt.nsDuration + opt.ewDuration)) * 100}%` }}
+            style={{ width: `${(ewDur / (nsDur + ewDur)) * 100}%` }}
           >
             E+W
           </div>
         </div>
         <div className="flex justify-between mt-1 text-xs text-muted-foreground">
-          <span>North+South: {opt.nsDuration}s green</span>
-          <span>East+West: {opt.ewDuration}s green</span>
+          <span>North+South: {nsDur}s green</span>
+          <span>East+West: {ewDur}s green</span>
         </div>
       </div>
     </div>
