@@ -74,6 +74,25 @@ let cycleNumber = 0;
 let isManual = false;
 let manualPending = false;
 
+// Live traffic matrix — rebuilt every tick, used for matrix-based priority decisions
+let liveMatrix: TrafficMatrix = {
+  North: { North: 0, South: 0, East: 0, West: 0 },
+  South: { North: 0, South: 0, East: 0, West: 0 },
+  East:  { North: 0, South: 0, East: 0, West: 0 },
+  West:  { North: 0, South: 0, East: 0, West: 0 },
+};
+
+// Sum all outgoing demand for a set of roads from the matrix
+function matrixDemand(roads: Road[]): number {
+  return roads.reduce((total, src) => {
+    return total + (Object.values(liveMatrix[src]) as number[]).reduce((s, v) => s + v, 0);
+  }, 0);
+}
+
+// MATRIX_PRIORITY_RATIO: red side must have this many times more matrix demand
+// than the green side to trigger a mid-phase preempt (no warning badge required)
+const MATRIX_PRIORITY_RATIO = 1.5;
+
 function randomBetween(min: number, max: number) {
   return Math.random() * (max - min) + min;
 }
@@ -152,6 +171,8 @@ function buildMatrix(): TrafficMatrix {
       }
     }
   }
+  // Keep liveMatrix in sync so the simulation tick can read it for priority decisions
+  liveMatrix = m;
   return m;
 }
 
@@ -212,6 +233,9 @@ function simulationTick() {
   const greenRoads = currentPhase === "A" ? PHASE_A_ROADS : PHASE_B_ROADS;
   const redRoads = currentPhase === "A" ? PHASE_B_ROADS : PHASE_A_ROADS;
 
+  // Refresh liveMatrix from current queue sizes so priority checks are current
+  buildMatrix();
+
   // Cars depart from GREEN roads
   for (const road of greenRoads) {
     const departed = Math.min(carsWaiting[road], DEPARTURE_RATE);
@@ -246,7 +270,16 @@ function simulationTick() {
     // Case 2: GREEN roads are all empty — no point holding green, switch now
     const greenIsEmpty = greenRoads.every(r => carsWaiting[r] <= 0);
 
-    if (redRoadWarning || greenIsEmpty) {
+    // Case 3: Matrix-based demand imbalance — red side has significantly more
+    // outgoing demand than the green side (even without a warning badge).
+    // Uses the live traffic flow matrix as the source of truth.
+    const redDemand = matrixDemand(redRoads);
+    const greenDemand = matrixDemand(greenRoads);
+    const matrixImbalance = greenDemand === 0
+      ? redDemand > 0
+      : redDemand > greenDemand * MATRIX_PRIORITY_RATIO;
+
+    if (redRoadWarning || greenIsEmpty || matrixImbalance) {
       phaseTimeRemaining = 0; // force immediate phase switch below
     }
   }
