@@ -236,13 +236,17 @@ function simulationTick() {
   phaseTimeRemaining -= 1;
 
   // ── Emergency preempt ───────────────────────────────────────────────────────
-  // If a RED road hits warning level AND the current phase has served its
-  // minimum time, cut it short immediately and switch to rescue the heavy side.
   const currentPhaseDur = currentPhase === "A" ? nsDuration : ewDuration;
   const timeServed = currentPhaseDur - phaseTimeRemaining;
+
   if (timeServed >= MIN_PHASE_DURATION && phaseTimeRemaining > 0) {
+    // Case 1: RED side has a warning-level queue — rescue it immediately
     const redRoadWarning = redRoads.some(r => carsWaiting[r] > HIGH_WAIT_THRESHOLD);
-    if (redRoadWarning) {
+
+    // Case 2: GREEN roads are all empty — no point holding green, switch now
+    const greenIsEmpty = greenRoads.every(r => carsWaiting[r] <= 0);
+
+    if (redRoadWarning || greenIsEmpty) {
       phaseTimeRemaining = 0; // force immediate phase switch below
     }
   }
