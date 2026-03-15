@@ -182,7 +182,7 @@ export function useGetTrafficState<
 }
 
 /**
- * @summary Trigger a random traffic update
+ * @summary Trigger random traffic update
  */
 export const getUpdateTrafficUrl = () => {
   return `/api/traffic/update`;
@@ -240,7 +240,7 @@ export type UpdateTrafficMutationResult = NonNullable<
 export type UpdateTrafficMutationError = ErrorType<unknown>;
 
 /**
- * @summary Trigger a random traffic update
+ * @summary Trigger random traffic update
  */
 export const useUpdateTraffic = <
   TError = ErrorType<unknown>,
@@ -263,7 +263,7 @@ export const useUpdateTraffic = <
 };
 
 /**
- * @summary Submit manual car counts and get optimized signal plan
+ * @summary Submit manual car counts
  */
 export const getSubmitManualTrafficUrl = () => {
   return `/api/traffic/manual`;
@@ -326,7 +326,7 @@ export type SubmitManualTrafficMutationBody = BodyType<ManualTrafficInput>;
 export type SubmitManualTrafficMutationError = ErrorType<unknown>;
 
 /**
- * @summary Submit manual car counts and get optimized signal plan
+ * @summary Submit manual car counts
  */
 export const useSubmitManualTraffic = <
   TError = ErrorType<unknown>,
@@ -349,7 +349,7 @@ export const useSubmitManualTraffic = <
 };
 
 /**
- * @summary Resume automatic random traffic simulation
+ * @summary Resume automatic simulation
  */
 export const getResumeAutoTrafficUrl = () => {
   return `/api/traffic/resume-auto`;
@@ -407,7 +407,7 @@ export type ResumeAutoTrafficMutationResult = NonNullable<
 export type ResumeAutoTrafficMutationError = ErrorType<unknown>;
 
 /**
- * @summary Resume automatic random traffic simulation
+ * @summary Resume automatic simulation
  */
 export const useResumeAutoTraffic = <
   TError = ErrorType<unknown>,
@@ -430,7 +430,7 @@ export const useResumeAutoTraffic = <
 };
 
 /**
- * @summary Stream traffic updates via SSE
+ * @summary SSE stream of traffic updates
  */
 export const getStreamTrafficUrl = () => {
   return `/api/traffic/stream`;
@@ -479,7 +479,7 @@ export type StreamTrafficQueryResult = NonNullable<
 export type StreamTrafficQueryError = ErrorType<unknown>;
 
 /**
- * @summary Stream traffic updates via SSE
+ * @summary SSE stream of traffic updates
  */
 
 export function useStreamTraffic<

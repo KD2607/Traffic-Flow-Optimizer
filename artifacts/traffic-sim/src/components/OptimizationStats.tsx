@@ -1,42 +1,94 @@
 import { type OptimizationResult } from "@workspace/api-client-react";
-import { Activity, CheckCircle2, TrendingUp } from "lucide-react";
+import { Activity, TrendingUp, Timer, ArrowLeftRight } from "lucide-react";
 import { AnimatedNumber } from "./AnimatedNumber";
 
 export function OptimizationStats({ opt }: { opt: OptimizationResult }) {
-  const isOptimal = opt.status === "Optimal";
-  
+  const isPhaseA = opt.phaseName.startsWith("Phase A");
+  const progressPct = isPhaseA
+    ? (1 - opt.phaseTimeRemaining / opt.nsDuration) * 100
+    : (1 - opt.phaseTimeRemaining / opt.ewDuration) * 100;
+
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <div className="glass-panel p-5 rounded-2xl flex flex-col justify-between">
-        <div className="flex items-center gap-2 mb-4">
-          <Activity className="w-5 h-5 text-primary" />
-          <h3 className="font-display font-medium text-muted-foreground">Optimizer Status</h3>
+    <div className="space-y-4">
+      {/* Phase + countdown bar */}
+      <div className="glass-panel p-5 rounded-2xl">
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <Timer className="w-4 h-4 text-primary" />
+            <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">Active Phase</span>
+          </div>
+          <span className="font-mono text-2xl font-bold text-foreground tabular-nums">
+            <AnimatedNumber value={opt.phaseTimeRemaining} />s
+          </span>
         </div>
-        <div className="flex items-center gap-3">
-          {isOptimal ? (
-            <CheckCircle2 className="w-8 h-8 text-success" />
-          ) : (
-            <Activity className="w-8 h-8 text-amber-500" />
-          )}
+
+        <div className="text-base font-bold text-foreground mb-3">{opt.phaseName}</div>
+
+        {/* Progress bar */}
+        <div className="w-full h-2.5 rounded-full bg-white/10 overflow-hidden">
+          <div
+            className="h-full rounded-full bg-emerald-400 transition-all duration-1000"
+            style={{ width: `${Math.max(2, 100 - progressPct)}%` }}
+          />
+        </div>
+
+        {/* NS / EW split labels */}
+        <div className="flex justify-between mt-2 text-xs text-muted-foreground font-mono">
+          <span className={isPhaseA ? "text-emerald-400 font-bold" : ""}>N+S: {opt.nsDuration}s</span>
+          <span className={!isPhaseA ? "text-emerald-400 font-bold" : ""}>E+W: {opt.ewDuration}s</span>
+        </div>
+      </div>
+
+      {/* Throughput + status row */}
+      <div className="grid grid-cols-2 gap-4">
+        <div className="glass-panel p-5 rounded-2xl flex flex-col justify-between">
+          <div className="flex items-center gap-2 mb-3">
+            <Activity className="w-4 h-4 text-primary" />
+            <span className="text-sm font-medium text-muted-foreground">LP Status</span>
+          </div>
           <div>
-            <div className="text-2xl font-bold text-foreground tracking-tight">
-              {opt.status}
-            </div>
-            <div className="text-sm text-success">Constraints Satisfied</div>
+            <div className="text-xl font-bold text-foreground capitalize">{opt.status}</div>
+            <div className="text-xs text-emerald-400 mt-0.5">Constraints satisfied</div>
+          </div>
+        </div>
+
+        <div className="glass-panel p-5 rounded-2xl flex flex-col justify-between">
+          <div className="flex items-center gap-2 mb-3">
+            <TrendingUp className="w-4 h-4 text-primary" />
+            <span className="text-sm font-medium text-muted-foreground">Cycle Throughput</span>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className="text-3xl font-bold font-mono text-primary">
+              <AnimatedNumber value={opt.totalThroughput} />
+            </span>
+            <span className="text-xs text-muted-foreground">cars / cycle</span>
           </div>
         </div>
       </div>
 
-      <div className="glass-panel p-5 rounded-2xl flex flex-col justify-between">
-        <div className="flex items-center gap-2 mb-4">
-          <TrendingUp className="w-5 h-5 text-primary" />
-          <h3 className="font-display font-medium text-muted-foreground">Max Throughput</h3>
+      {/* LP phase split visualization */}
+      <div className="glass-panel p-4 rounded-2xl">
+        <div className="flex items-center gap-2 mb-3">
+          <ArrowLeftRight className="w-4 h-4 text-primary" />
+          <span className="text-sm font-semibold text-muted-foreground uppercase tracking-wider">LP Green Time Allocation</span>
         </div>
-        <div className="flex items-baseline gap-2">
-          <span className="text-4xl font-bold font-mono text-primary glow-text-primary">
-            <AnimatedNumber value={opt.totalThroughput} />
-          </span>
-          <span className="text-muted-foreground font-medium">cars / cycle</span>
+        <div className="flex gap-1 h-6 rounded-full overflow-hidden">
+          <div
+            className="h-full bg-emerald-500 flex items-center justify-center text-xs font-bold text-white transition-all duration-700"
+            style={{ width: `${(opt.nsDuration / (opt.nsDuration + opt.ewDuration)) * 100}%` }}
+          >
+            N+S
+          </div>
+          <div
+            className="h-full bg-blue-500 flex items-center justify-center text-xs font-bold text-white transition-all duration-700"
+            style={{ width: `${(opt.ewDuration / (opt.nsDuration + opt.ewDuration)) * 100}%` }}
+          >
+            E+W
+          </div>
+        </div>
+        <div className="flex justify-between mt-1 text-xs text-muted-foreground">
+          <span>North+South: {opt.nsDuration}s green</span>
+          <span>East+West: {opt.ewDuration}s green</span>
         </div>
       </div>
     </div>

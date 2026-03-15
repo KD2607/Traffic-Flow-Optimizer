@@ -68,6 +68,10 @@ export const GetTrafficStateResponse = zod.object({
       East: zod.number(),
       West: zod.number(),
     }),
+    phaseName: zod.string(),
+    phaseTimeRemaining: zod.number(),
+    nsDuration: zod.number(),
+    ewDuration: zod.number(),
   }),
   signalTimings: zod.array(
     zod.object({
@@ -76,6 +80,7 @@ export const GetTrafficStateResponse = zod.object({
       carsAllowed: zod.number(),
       phase: zod.string(),
       waitWarning: zod.boolean(),
+      carsWaiting: zod.number(),
     }),
   ),
   cycleNumber: zod.number(),
@@ -83,7 +88,7 @@ export const GetTrafficStateResponse = zod.object({
 });
 
 /**
- * @summary Trigger a random traffic update
+ * @summary Trigger random traffic update
  */
 export const UpdateTrafficResponse = zod.object({
   timestamp: zod.string(),
@@ -136,6 +141,10 @@ export const UpdateTrafficResponse = zod.object({
       East: zod.number(),
       West: zod.number(),
     }),
+    phaseName: zod.string(),
+    phaseTimeRemaining: zod.number(),
+    nsDuration: zod.number(),
+    ewDuration: zod.number(),
   }),
   signalTimings: zod.array(
     zod.object({
@@ -144,6 +153,7 @@ export const UpdateTrafficResponse = zod.object({
       carsAllowed: zod.number(),
       phase: zod.string(),
       waitWarning: zod.boolean(),
+      carsWaiting: zod.number(),
     }),
   ),
   cycleNumber: zod.number(),
@@ -151,7 +161,7 @@ export const UpdateTrafficResponse = zod.object({
 });
 
 /**
- * @summary Submit manual car counts and get optimized signal plan
+ * @summary Submit manual car counts
  */
 export const submitManualTrafficBodyNorthMin = 0;
 
@@ -219,6 +229,10 @@ export const SubmitManualTrafficResponse = zod.object({
       East: zod.number(),
       West: zod.number(),
     }),
+    phaseName: zod.string(),
+    phaseTimeRemaining: zod.number(),
+    nsDuration: zod.number(),
+    ewDuration: zod.number(),
   }),
   signalTimings: zod.array(
     zod.object({
@@ -227,6 +241,7 @@ export const SubmitManualTrafficResponse = zod.object({
       carsAllowed: zod.number(),
       phase: zod.string(),
       waitWarning: zod.boolean(),
+      carsWaiting: zod.number(),
     }),
   ),
   cycleNumber: zod.number(),
@@ -234,7 +249,7 @@ export const SubmitManualTrafficResponse = zod.object({
 });
 
 /**
- * @summary Resume automatic random traffic simulation
+ * @summary Resume automatic simulation
  */
 export const ResumeAutoTrafficResponse = zod.object({
   timestamp: zod.string(),
@@ -287,6 +302,10 @@ export const ResumeAutoTrafficResponse = zod.object({
       East: zod.number(),
       West: zod.number(),
     }),
+    phaseName: zod.string(),
+    phaseTimeRemaining: zod.number(),
+    nsDuration: zod.number(),
+    ewDuration: zod.number(),
   }),
   signalTimings: zod.array(
     zod.object({
@@ -295,6 +314,7 @@ export const ResumeAutoTrafficResponse = zod.object({
       carsAllowed: zod.number(),
       phase: zod.string(),
       waitWarning: zod.boolean(),
+      carsWaiting: zod.number(),
     }),
   ),
   cycleNumber: zod.number(),

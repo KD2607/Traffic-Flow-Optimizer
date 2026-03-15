@@ -5,8 +5,12 @@ const router: IRouter = Router();
 const ROADS = ["North", "South", "East", "West"] as const;
 type Road = (typeof ROADS)[number];
 
-type RoadFlows = Record<Road, number>;
-type TrafficMatrix = Record<Road, RoadFlows>;
+// Real traffic signal phases: only one pair is green at a time
+// Phase A: North + South GREEN (East + West RED)
+// Phase B: East + West GREEN (North + South RED)
+type Phase = "A" | "B"; // A = NS green, B = EW green
+const PHASE_A_ROADS: Road[] = ["North", "South"];
+const PHASE_B_ROADS: Road[] = ["East", "West"];
 
 interface Constraint {
   road: Road;
@@ -19,20 +23,32 @@ interface SignalTiming {
   road: Road;
   greenTime: number;
   carsAllowed: number;
-  phase: string;
+  phase: "GREEN" | "RED";
   waitWarning: boolean;
+  carsWaiting: number;
 }
 
 interface OptimizationResult {
   status: string;
   totalThroughput: number;
-  carsAllowed: RoadFlows;
+  carsAllowed: Record<Road, number>;
+  phaseName: string;
+  phaseTimeRemaining: number;
+  nsDuration: number;
+  ewDuration: number;
+}
+
+interface TrafficMatrix {
+  North: Record<Road, number>;
+  South: Record<Road, number>;
+  East: Record<Road, number>;
+  West: Record<Road, number>;
 }
 
 interface TrafficState {
   timestamp: string;
   matrix: TrafficMatrix;
-  carsWaiting: RoadFlows;
+  carsWaiting: Record<Road, number>;
   constraints: Constraint[];
   optimization: OptimizationResult;
   signalTimings: SignalTiming[];
@@ -40,196 +56,257 @@ interface TrafficState {
   isManual: boolean;
 }
 
+// ─── Simulation State ───────────────────────────────────────────────────────
+const DEPARTURE_RATE = 4;        // cars cleared per second when GREEN
+const ARRIVAL_RATE_MAX = 3;      // max cars arriving per road per second
+const MIN_PHASE_DURATION = 10;   // minimum seconds per phase
+const MAX_PHASE_DURATION = 45;   // max seconds per phase
+const CYCLE_DURATION = 60;       // total cycle: NS + EW = 60s
+const HIGH_WAIT_THRESHOLD = 40;
+
+let carsWaiting: Record<Road, number> = { North: 20, South: 15, East: 18, West: 12 };
+let arrivalRates: Record<Road, number> = { North: 2, South: 1.5, East: 1.8, West: 1.2 };
+let currentPhase: Phase = "A";
+let phaseTimeRemaining: number = 30; // seconds left in current phase
+let nsDuration = 30;
+let ewDuration = 30;
 let cycleNumber = 0;
+let isManual = false;
+let manualPending = false;
 
-function randomInt(min: number, max: number): number {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+function randomBetween(min: number, max: number) {
+  return Math.random() * (max - min) + min;
 }
 
-function generateTrafficMatrix(customWaiting?: RoadFlows): TrafficMatrix {
-  const matrix = {} as TrafficMatrix;
-  for (const src of ROADS) {
-    matrix[src] = {} as RoadFlows;
-    const total = customWaiting ? customWaiting[src] : null;
-    let remaining = total ?? 0;
-    const dests = ROADS.filter(r => r !== src);
-    for (let i = 0; i < dests.length; i++) {
-      const dst = dests[i];
-      if (total !== null) {
-        if (i === dests.length - 1) {
-          matrix[src][dst] = Math.max(0, remaining);
-        } else {
-          const share = Math.floor(Math.random() * (remaining + 1));
-          matrix[src][dst] = share;
-          remaining -= share;
-        }
-      } else {
-        matrix[src][dst] = randomInt(0, 25);
-      }
-    }
-    matrix[src][src] = 0;
+// LP: Proportional green-time allocation based on queue lengths
+function solveLP(): { nsDur: number; ewDur: number } {
+  const qNS = carsWaiting.North + carsWaiting.South;
+  const qEW = carsWaiting.East + carsWaiting.West;
+  const total = qNS + qEW;
+
+  if (total === 0) {
+    return { nsDur: CYCLE_DURATION / 2, ewDur: CYCLE_DURATION / 2 };
   }
-  return matrix;
+
+  const rawNS = (qNS / total) * CYCLE_DURATION;
+  const nsDur = Math.max(MIN_PHASE_DURATION, Math.min(MAX_PHASE_DURATION, Math.round(rawNS)));
+  const ewDur = Math.max(MIN_PHASE_DURATION, Math.min(MAX_PHASE_DURATION, CYCLE_DURATION - nsDur));
+  return { nsDur, ewDur };
 }
 
-function computeCarsWaiting(matrix: TrafficMatrix): RoadFlows {
-  const waiting = {} as RoadFlows;
-  for (const src of ROADS) {
-    waiting[src] = ROADS.reduce((sum, dst) => sum + matrix[src][dst], 0);
-  }
-  return waiting;
-}
-
-function generateConstraints(matrix: TrafficMatrix, carsWaiting: RoadFlows): Constraint[] {
+function generateConstraints(): Constraint[] {
   return ROADS.map((road) => {
-    const terms = ROADS.filter((dst) => dst !== road)
-      .map((dst) => `x_${road[0]}${dst[0]}`)
-      .join(" + ");
-    const equation = `${terms} ≤ ${carsWaiting[road]}`;
-    const flows = ROADS.filter((dst) => dst !== road)
-      .map((dst) => `${road}→${dst}: ${matrix[road][dst]}`)
-      .join(", ");
+    const greenRoads = currentPhase === "A" ? PHASE_A_ROADS : PHASE_B_ROADS;
+    const isGreen = greenRoads.includes(road);
+    const phaseDur = currentPhase === "A" ? nsDuration : ewDuration;
+    const maxClear = isGreen ? Math.min(carsWaiting[road], DEPARTURE_RATE * phaseDur) : 0;
+    const equation = isGreen
+      ? `x_${road[0]} ≤ min(${carsWaiting[road]}, ${DEPARTURE_RATE}×${phaseDur}s) = ${Math.round(maxClear)}`
+      : `x_${road[0]} = 0  [RED — waiting: ${carsWaiting[road]}]`;
     return {
       road,
       equation,
-      waiting: carsWaiting[road],
-      description: `Cars leaving ${road} (${flows}) cannot exceed ${carsWaiting[road]} waiting`,
+      waiting: Math.round(carsWaiting[road]),
+      description: isGreen
+        ? `${road} is GREEN: up to ${Math.round(maxClear)} cars can pass in ${phaseDur}s`
+        : `${road} is RED: ${Math.round(carsWaiting[road])} cars accumulating`,
     };
   });
 }
 
-function solveLP(carsWaiting: RoadFlows): OptimizationResult {
-  // LP: maximize total throughput
-  // Constraint per road: x_road ≤ carsWaiting[road]
-  // Fairness constraint: every road with cars gets at least MIN_GUARANTEED through
-  const MAX_PER_PHASE = 30;
-  const MIN_GUARANTEED = 5;
+function buildMatrix(): TrafficMatrix {
+  const m: TrafficMatrix = {
+    North: { North: 0, South: 0, East: 0, West: 0 },
+    South: { North: 0, South: 0, East: 0, West: 0 },
+    East:  { North: 0, South: 0, East: 0, West: 0 },
+    West:  { North: 0, South: 0, East: 0, West: 0 },
+  };
+  for (const src of ROADS) {
+    const total = Math.round(carsWaiting[src]);
+    const dests = ROADS.filter(r => r !== src);
+    let remaining = total;
+    for (let i = 0; i < dests.length; i++) {
+      if (i === dests.length - 1) {
+        m[src][dests[i]] = Math.max(0, remaining);
+      } else {
+        const share = Math.floor(Math.random() * (remaining / (dests.length - i) * 2));
+        const capped = Math.min(share, remaining);
+        m[src][dests[i]] = capped;
+        remaining -= capped;
+      }
+    }
+  }
+  return m;
+}
 
-  const carsAllowed = {} as RoadFlows;
+function getTrafficState(): TrafficState {
+  const greenRoads = currentPhase === "A" ? PHASE_A_ROADS : PHASE_B_ROADS;
+  const phaseDur = currentPhase === "A" ? nsDuration : ewDuration;
+
+  const carsAllowed: Record<Road, number> = { North: 0, South: 0, East: 0, West: 0 };
   let totalThroughput = 0;
-
   for (const road of ROADS) {
-    const waiting = carsWaiting[road];
-    if (waiting === 0) {
-      carsAllowed[road] = 0;
-    } else {
-      // Guarantee at least MIN_GUARANTEED, up to MAX_PER_PHASE, capped by waiting
-      const allowed = Math.min(waiting, Math.max(MIN_GUARANTEED, Math.min(waiting, MAX_PER_PHASE)));
-      carsAllowed[road] = allowed;
-      totalThroughput += allowed;
+    if (greenRoads.includes(road)) {
+      const cleared = Math.min(carsWaiting[road], DEPARTURE_RATE * phaseDur);
+      carsAllowed[road] = Math.round(cleared);
+      totalThroughput += Math.round(cleared);
     }
   }
 
-  return {
-    status: "optimal",
-    totalThroughput,
-    carsAllowed,
-  };
-}
+  const signalTimings: SignalTiming[] = ROADS.map(road => ({
+    road,
+    greenTime: greenRoads.includes(road) ? phaseDur : 0,
+    carsAllowed: carsAllowed[road],
+    phase: greenRoads.includes(road) ? "GREEN" : "RED",
+    waitWarning: carsWaiting[road] > HIGH_WAIT_THRESHOLD,
+    carsWaiting: Math.round(carsWaiting[road]),
+  }));
 
-function computeSignalTimings(carsAllowed: RoadFlows, carsWaiting: RoadFlows, totalThroughput: number): SignalTiming[] {
-  const TOTAL_CYCLE = 120;
-  const MIN_GREEN = 10;
-  const HIGH_WAIT_THRESHOLD = 40;
-
-  return ROADS.map((road) => {
-    let greenTime: number;
-    if (totalThroughput === 0) {
-      greenTime = TOTAL_CYCLE / ROADS.length;
-    } else {
-      greenTime = Math.max(
-        MIN_GREEN,
-        Math.round((carsAllowed[road] / totalThroughput) * TOTAL_CYCLE)
-      );
-    }
-    return {
-      road,
-      greenTime,
-      carsAllowed: carsAllowed[road],
-      phase: carsAllowed[road] > 0 ? "GREEN" : "RED",
-      waitWarning: carsWaiting[road] > HIGH_WAIT_THRESHOLD,
-    };
-  });
-}
-
-function buildTrafficState(customWaiting?: RoadFlows, isManual = false): TrafficState {
-  cycleNumber++;
-  const matrix = generateTrafficMatrix(customWaiting);
-  const carsWaiting = computeCarsWaiting(matrix);
-  const constraints = generateConstraints(matrix, carsWaiting);
-  const optimization = solveLP(carsWaiting);
-  const signalTimings = computeSignalTimings(optimization.carsAllowed, carsWaiting, optimization.totalThroughput);
+  const phaseName = currentPhase === "A"
+    ? `Phase A — N+S Green (${Math.round(phaseTimeRemaining)}s left)`
+    : `Phase B — E+W Green (${Math.round(phaseTimeRemaining)}s left)`;
 
   return {
     timestamp: new Date().toISOString(),
-    matrix,
-    carsWaiting,
-    constraints,
-    optimization,
+    matrix: buildMatrix(),
+    carsWaiting: {
+      North: Math.round(carsWaiting.North),
+      South: Math.round(carsWaiting.South),
+      East: Math.round(carsWaiting.East),
+      West: Math.round(carsWaiting.West),
+    },
+    constraints: generateConstraints(),
+    optimization: {
+      status: "optimal",
+      totalThroughput,
+      carsAllowed,
+      phaseName,
+      phaseTimeRemaining: Math.round(phaseTimeRemaining),
+      nsDuration,
+      ewDuration,
+    },
     signalTimings,
     cycleNumber,
     isManual,
   };
 }
 
-let currentState: TrafficState = buildTrafficState();
+// ─── Simulation Tick (runs every 1 second) ──────────────────────────────────
+function simulationTick() {
+  const greenRoads = currentPhase === "A" ? PHASE_A_ROADS : PHASE_B_ROADS;
+  const redRoads = currentPhase === "A" ? PHASE_B_ROADS : PHASE_A_ROADS;
 
-const autoUpdateInterval = setInterval(() => {
-  if (!currentState.isManual) {
-    currentState = buildTrafficState();
+  // Cars depart from GREEN roads
+  for (const road of greenRoads) {
+    const departed = Math.min(carsWaiting[road], DEPARTURE_RATE);
+    carsWaiting[road] = Math.max(0, carsWaiting[road] - departed);
   }
-}, 3000);
 
-// Keep Node alive
-autoUpdateInterval.unref?.();
+  // Cars arrive at ALL roads (random arrivals)
+  if (!isManual || manualPending) {
+    for (const road of ROADS) {
+      const arrivals = Math.random() * arrivalRates[road];
+      carsWaiting[road] = Math.min(200, carsWaiting[road] + arrivals);
+    }
+    manualPending = false;
+  } else {
+    // In manual mode, only add small trickle to red roads so they don't empty
+    for (const road of redRoads) {
+      carsWaiting[road] = Math.min(200, carsWaiting[road] + Math.random() * 0.5);
+    }
+  }
+
+  // Countdown phase timer
+  phaseTimeRemaining -= 1;
+
+  // Switch phase when timer expires
+  if (phaseTimeRemaining <= 0) {
+    // Re-solve LP for next cycle
+    const { nsDur, ewDur } = solveLP();
+    nsDuration = nsDur;
+    ewDuration = ewDur;
+
+    // Switch to next phase
+    currentPhase = currentPhase === "A" ? "B" : "A";
+    phaseTimeRemaining = currentPhase === "A" ? nsDuration : ewDuration;
+    cycleNumber++;
+
+    // Randomize arrival rates slightly each cycle (unless manual)
+    if (!isManual) {
+      for (const road of ROADS) {
+        arrivalRates[road] = randomBetween(0.5, ARRIVAL_RATE_MAX);
+      }
+    }
+  }
+}
+
+// Start simulation loop at 1s intervals
+setInterval(simulationTick, 1000);
+
+// ─── Routes ─────────────────────────────────────────────────────────────────
 
 router.get("/state", (_req: Request, res: Response) => {
-  res.json(currentState);
+  res.json(getTrafficState());
 });
 
 router.post("/update", (_req: Request, res: Response) => {
-  currentState = buildTrafficState(undefined, false);
-  res.json(currentState);
+  // Randomize arrival rates to shake things up
+  for (const road of ROADS) {
+    arrivalRates[road] = randomBetween(1, ARRIVAL_RATE_MAX);
+    carsWaiting[road] = Math.floor(randomBetween(5, 40));
+  }
+  isManual = false;
+  cycleNumber++;
+  res.json(getTrafficState());
 });
 
 router.post("/manual", (req: Request, res: Response) => {
-  const { North, South, East, West } = req.body as Partial<RoadFlows>;
-  const custom: RoadFlows = {
-    North: Math.max(0, Number(North) || 0),
-    South: Math.max(0, Number(South) || 0),
-    East: Math.max(0, Number(East) || 0),
-    West: Math.max(0, Number(West) || 0),
-  };
-  currentState = buildTrafficState(custom, true);
-  res.json(currentState);
+  const body = req.body as Partial<Record<Road, number>>;
+  for (const road of ROADS) {
+    const val = Number(body[road]);
+    if (!isNaN(val) && val >= 0) {
+      carsWaiting[road] = val;
+    }
+  }
+  // Zero arrival rates in manual mode — only departures happen
+  for (const road of ROADS) {
+    arrivalRates[road] = 0;
+  }
+  // Re-solve LP immediately with new queues
+  const { nsDur, ewDur } = solveLP();
+  nsDuration = nsDur;
+  ewDuration = ewDur;
+  phaseTimeRemaining = currentPhase === "A" ? nsDuration : ewDuration;
+  isManual = true;
+  manualPending = true;
+  cycleNumber++;
+  res.json(getTrafficState());
 });
 
 router.post("/resume-auto", (_req: Request, res: Response) => {
-  currentState = buildTrafficState(undefined, false);
-  res.json(currentState);
+  isManual = false;
+  for (const road of ROADS) {
+    arrivalRates[road] = randomBetween(1, ARRIVAL_RATE_MAX);
+  }
+  cycleNumber++;
+  res.json(getTrafficState());
 });
 
-const sseClients = new Set<Response>();
-
+// ─── SSE Stream ─────────────────────────────────────────────────────────────
 router.get("/stream", (req: Request, res: Response) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
   res.setHeader("Connection", "keep-alive");
-  res.setHeader("Access-Control-Allow-Origin", "*");
   res.flushHeaders();
 
-  const sendState = () => {
-    res.write(`data: ${JSON.stringify(currentState)}\n\n`);
+  const send = () => {
+    res.write(`data: ${JSON.stringify(getTrafficState())}\n\n`);
   };
 
-  sendState();
-  const interval = setInterval(sendState, 3000);
-  sseClients.add(res);
+  send();
+  const interval = setInterval(send, 1000); // update every second
 
-  req.on("close", () => {
-    clearInterval(interval);
-    sseClients.delete(res);
-  });
+  req.on("close", () => clearInterval(interval));
 });
 
 export default router;

@@ -7,32 +7,17 @@ interface Props {
   state: TrafficState;
 }
 
-function TrafficLight({ isGreen, size = "md" }: { isGreen: boolean; size?: "sm" | "md" | "lg" }) {
-  const sizes = {
-    sm: { box: "w-7 h-16 gap-1 p-1", dot: "w-5 h-5" },
-    md: { box: "w-9 h-20 gap-1.5 p-1.5", dot: "w-6 h-6" },
-    lg: { box: "w-11 h-24 gap-2 p-2", dot: "w-7 h-7" },
-  };
-  const s = sizes[size];
+function TrafficLight({ isGreen }: { isGreen: boolean }) {
   return (
-    <div className={cn("flex flex-col items-center rounded-lg bg-zinc-900 border-2 border-zinc-700 shadow-xl", s.box)}>
-      {/* Red light */}
+    <div className="flex flex-col items-center gap-1 p-1.5 rounded-lg bg-zinc-900 border-2 border-zinc-700 shadow-lg">
       <div className={cn(
-        "rounded-full transition-all duration-500",
-        s.dot,
-        !isGreen
-          ? "bg-red-500 shadow-[0_0_14px_4px_rgba(239,68,68,0.8)]"
-          : "bg-zinc-700"
+        "w-5 h-5 rounded-full transition-all duration-700",
+        !isGreen ? "bg-red-500 shadow-[0_0_12px_5px_rgba(239,68,68,0.8)]" : "bg-zinc-700"
       )} />
-      {/* Amber light (always off in simplified model) */}
-      <div className={cn("rounded-full bg-zinc-700", s.dot)} />
-      {/* Green light */}
+      <div className="w-5 h-5 rounded-full bg-zinc-700" />
       <div className={cn(
-        "rounded-full transition-all duration-500",
-        s.dot,
-        isGreen
-          ? "bg-emerald-400 shadow-[0_0_14px_4px_rgba(52,211,153,0.8)]"
-          : "bg-zinc-700"
+        "w-5 h-5 rounded-full transition-all duration-700",
+        isGreen ? "bg-emerald-400 shadow-[0_0_12px_5px_rgba(52,211,153,0.8)]" : "bg-zinc-700"
       )} />
     </div>
   );
@@ -41,45 +26,48 @@ function TrafficLight({ isGreen, size = "md" }: { isGreen: boolean; size?: "sm" 
 export function IntersectionVisualizer({ state }: Props) {
   const getSignal = (road: string) => state.signalTimings.find(s => s.road === road);
 
-  const RoadLabel = ({
-    direction,
-    cars,
-    warning,
-    position,
-  }: {
-    direction: string;
-    cars: number;
-    warning: boolean;
-    position: "top" | "bottom" | "left" | "right";
-  }) => {
-    const signal = getSignal(direction);
-    const isGreen = signal?.phase === "GREEN";
+  const isPhaseA = state.optimization.phaseName.startsWith("Phase A");
 
-    const posClass = {
-      top: "flex-col items-center",
-      bottom: "flex-col-reverse items-center",
-      left: "flex-row items-center",
-      right: "flex-row-reverse items-center",
-    }[position];
+  const RoadBox = ({
+    road,
+    direction,
+  }: {
+    road: string;
+    direction: "top" | "bottom" | "left" | "right";
+  }) => {
+    const signal = getSignal(road);
+    const isGreen = signal?.phase === "GREEN";
+    const cars = signal?.carsWaiting ?? 0;
+    const warning = signal?.waitWarning ?? false;
+
+    const isVertical = direction === "top" || direction === "bottom";
 
     return (
-      <div className={cn("flex gap-3", posClass)}>
-        <TrafficLight isGreen={isGreen} size="md" />
-        <div className="flex flex-col items-center gap-1">
-          <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">{direction}</span>
+      <div className={cn(
+        "flex items-center justify-center gap-2",
+        isVertical ? "flex-col" : "flex-row",
+        direction === "bottom" && "flex-col-reverse",
+        direction === "right" && "flex-row-reverse",
+      )}>
+        <TrafficLight isGreen={isGreen} />
+
+        <div className="flex flex-col items-center gap-0.5">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">{road}</span>
           <div className={cn(
-            "flex items-center gap-1.5 px-3 py-1.5 rounded-full border shadow-md text-sm font-mono font-bold",
+            "flex items-center gap-1 px-2 py-1 rounded-full border text-xs font-mono font-bold",
             warning
               ? "bg-amber-500/20 border-amber-400/50 text-amber-300"
-              : "bg-card/80 border-white/10 text-foreground"
+              : isGreen
+                ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
+                : "bg-red-500/10 border-red-400/20 text-red-300"
           )}>
-            {warning && <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />}
-            <Car className="w-3.5 h-3.5 text-muted-foreground" />
+            {warning && <AlertTriangle className="w-3 h-3" />}
+            <Car className="w-3 h-3" />
             <AnimatedNumber value={cars} />
           </div>
           <div className={cn(
-            "text-[10px] font-semibold px-2 py-0.5 rounded-full",
-            isGreen ? "bg-emerald-500/20 text-emerald-400" : "bg-red-500/20 text-red-400"
+            "text-[10px] font-black tracking-widest px-1.5 py-0.5 rounded",
+            isGreen ? "text-emerald-400 bg-emerald-500/10" : "text-red-400 bg-red-500/10"
           )}>
             {isGreen ? "GO" : "STOP"}
           </div>
@@ -88,56 +76,49 @@ export function IntersectionVisualizer({ state }: Props) {
     );
   };
 
-  const north = getSignal("North");
-  const south = getSignal("South");
-  const east = getSignal("East");
-  const west = getSignal("West");
-
   return (
-    <div className="glass-panel rounded-2xl p-6 flex flex-col items-center gap-4">
-      {/* North */}
-      <RoadLabel
-        direction="North"
-        cars={state.carsWaiting.North}
-        warning={!!north?.waitWarning}
-        position="top"
-      />
-
-      {/* Middle row: West | Intersection | East */}
-      <div className="flex items-center gap-4 w-full justify-center">
-        <RoadLabel
-          direction="West"
-          cars={state.carsWaiting.West}
-          warning={!!west?.waitWarning}
-          position="left"
-        />
-
-        {/* Intersection box */}
-        <div className="relative w-28 h-28 rounded-xl bg-zinc-800/80 border-2 border-white/10 flex items-center justify-center shadow-inner flex-shrink-0">
-          <div className="absolute inset-0 bg-primary/5 rounded-xl" />
-          {/* Road lines */}
-          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/10" />
-          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/10" />
-          <div className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/40 z-10">
-            X
-          </div>
+    <div className="glass-panel rounded-2xl p-6">
+      {/* Phase label */}
+      <div className="text-center mb-4">
+        <div className={cn(
+          "inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold border",
+          isPhaseA
+            ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-300"
+            : "bg-blue-500/15 border-blue-400/30 text-blue-300"
+        )}>
+          <span className={cn("w-2 h-2 rounded-full animate-pulse",
+            isPhaseA ? "bg-emerald-400" : "bg-blue-400")} />
+          {isPhaseA ? "Phase A: North + South moving" : "Phase B: East + West moving"}
         </div>
-
-        <RoadLabel
-          direction="East"
-          cars={state.carsWaiting.East}
-          warning={!!east?.waitWarning}
-          position="right"
-        />
       </div>
 
-      {/* South */}
-      <RoadLabel
-        direction="South"
-        cars={state.carsWaiting.South}
-        warning={!!south?.waitWarning}
-        position="bottom"
-      />
+      {/* Intersection grid */}
+      <div className="grid grid-cols-[1fr_auto_1fr] grid-rows-[auto_auto_auto] gap-3 place-items-center">
+        {/* Row 1: top-left empty | North | top-right empty */}
+        <div />
+        <RoadBox road="North" direction="top" />
+        <div />
+
+        {/* Row 2: West | intersection center | East */}
+        <RoadBox road="West" direction="left" />
+        <div className="w-20 h-20 rounded-xl bg-zinc-800/80 border-2 border-white/10 relative flex items-center justify-center shadow-inner">
+          <div className="absolute inset-0 bg-primary/5 rounded-xl" />
+          <div className="absolute top-1/2 left-0 right-0 h-px bg-white/10" />
+          <div className="absolute left-1/2 top-0 bottom-0 w-px bg-white/10" />
+          {/* Moving cars animation */}
+          {isPhaseA ? (
+            <div className="text-emerald-400 text-xl animate-bounce">↕</div>
+          ) : (
+            <div className="text-blue-400 text-xl animate-bounce">↔</div>
+          )}
+        </div>
+        <RoadBox road="East" direction="right" />
+
+        {/* Row 3: bottom-left empty | South | bottom-right empty */}
+        <div />
+        <RoadBox road="South" direction="bottom" />
+        <div />
+      </div>
     </div>
   );
 }

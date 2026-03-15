@@ -11,4 +11,8 @@ export interface OptimizationResult {
   status: string;
   totalThroughput: number;
   carsAllowed: RoadFlows;
+  phaseName: string;
+  phaseTimeRemaining: number;
+  nsDuration: number;
+  ewDuration: number;
 }

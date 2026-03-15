@@ -8,9 +8,7 @@ servers:
     description: Base API path
 tags:
   - name: health
-    description: Health operations
   - name: traffic
-    description: Traffic simulation operations
 paths:
   /healthz:
     get:
@@ -40,7 +38,7 @@ paths:
     post:
       operationId: updateTraffic
       tags: [traffic]
-      summary: Trigger a random traffic update
+      summary: Trigger random traffic update
       responses:
         "200":
           description: Updated traffic state
@@ -52,7 +50,7 @@ paths:
     post:
       operationId: submitManualTraffic
       tags: [traffic]
-      summary: Submit manual car counts and get optimized signal plan
+      summary: Submit manual car counts
       requestBody:
         required: true
         content:
@@ -61,7 +59,7 @@ paths:
               $ref: "#/components/schemas/ManualTrafficInput"
       responses:
         "200":
-          description: Optimized traffic state based on manual input
+          description: Optimized state from manual input
           content:
             application/json:
               schema:
@@ -70,7 +68,7 @@ paths:
     post:
       operationId: resumeAutoTraffic
       tags: [traffic]
-      summary: Resume automatic random traffic simulation
+      summary: Resume automatic simulation
       responses:
         "200":
           description: New auto traffic state
@@ -82,7 +80,7 @@ paths:
     get:
       operationId: streamTraffic
       tags: [traffic]
-      summary: Stream traffic updates via SSE
+      summary: SSE stream of traffic updates
       responses:
         "200":
           description: SSE stream
@@ -101,100 +99,69 @@ components:
     ManualTrafficInput:
       type: object
       properties:
-        North:
-          type: number
-          minimum: 0
-        South:
-          type: number
-          minimum: 0
-        East:
-          type: number
-          minimum: 0
-        West:
-          type: number
-          minimum: 0
+        North: { type: number, minimum: 0 }
+        South: { type: number, minimum: 0 }
+        East:  { type: number, minimum: 0 }
+        West:  { type: number, minimum: 0 }
       required: [North, South, East, West]
     RoadFlows:
       type: object
       properties:
-        North:
-          type: number
-        South:
-          type: number
-        East:
-          type: number
-        West:
-          type: number
+        North: { type: number }
+        South: { type: number }
+        East:  { type: number }
+        West:  { type: number }
       required: [North, South, East, West]
     TrafficMatrix:
       type: object
       properties:
-        North:
-          $ref: "#/components/schemas/RoadFlows"
-        South:
-          $ref: "#/components/schemas/RoadFlows"
-        East:
-          $ref: "#/components/schemas/RoadFlows"
-        West:
-          $ref: "#/components/schemas/RoadFlows"
+        North: { $ref: "#/components/schemas/RoadFlows" }
+        South: { $ref: "#/components/schemas/RoadFlows" }
+        East:  { $ref: "#/components/schemas/RoadFlows" }
+        West:  { $ref: "#/components/schemas/RoadFlows" }
       required: [North, South, East, West]
     Constraint:
       type: object
       properties:
-        road:
-          type: string
-        equation:
-          type: string
-        waiting:
-          type: number
-        description:
-          type: string
+        road:        { type: string }
+        equation:    { type: string }
+        waiting:     { type: number }
+        description: { type: string }
       required: [road, equation, waiting, description]
     SignalTiming:
       type: object
       properties:
-        road:
-          type: string
-        greenTime:
-          type: number
-        carsAllowed:
-          type: number
-        phase:
-          type: string
-        waitWarning:
-          type: boolean
-      required: [road, greenTime, carsAllowed, phase, waitWarning]
+        road:        { type: string }
+        greenTime:   { type: number }
+        carsAllowed: { type: number }
+        phase:       { type: string }
+        waitWarning: { type: boolean }
+        carsWaiting: { type: number }
+      required: [road, greenTime, carsAllowed, phase, waitWarning, carsWaiting]
     OptimizationResult:
       type: object
       properties:
-        status:
-          type: string
-        totalThroughput:
-          type: number
-        carsAllowed:
-          $ref: "#/components/schemas/RoadFlows"
-      required: [status, totalThroughput, carsAllowed]
+        status:             { type: string }
+        totalThroughput:    { type: number }
+        carsAllowed:        { $ref: "#/components/schemas/RoadFlows" }
+        phaseName:          { type: string }
+        phaseTimeRemaining: { type: number }
+        nsDuration:         { type: number }
+        ewDuration:         { type: number }
+      required: [status, totalThroughput, carsAllowed, phaseName, phaseTimeRemaining, nsDuration, ewDuration]
     TrafficState:
       type: object
       properties:
-        timestamp:
-          type: string
-        matrix:
-          $ref: "#/components/schemas/TrafficMatrix"
-        carsWaiting:
-          $ref: "#/components/schemas/RoadFlows"
+        timestamp:     { type: string }
+        matrix:        { $ref: "#/components/schemas/TrafficMatrix" }
+        carsWaiting:   { $ref: "#/components/schemas/RoadFlows" }
         constraints:
           type: array
-          items:
-            $ref: "#/components/schemas/Constraint"
-        optimization:
-          $ref: "#/components/schemas/OptimizationResult"
+          items: { $ref: "#/components/schemas/Constraint" }
+        optimization:  { $ref: "#/components/schemas/OptimizationResult" }
         signalTimings:
           type: array
-          items:
-            $ref: "#/components/schemas/SignalTiming"
-        cycleNumber:
-          type: number
-        isManual:
-          type: boolean
+          items: { $ref: "#/components/schemas/SignalTiming" }
+        cycleNumber: { type: number }
+        isManual:    { type: boolean }
       required: [timestamp, matrix, carsWaiting, constraints, optimization, signalTimings, cycleNumber, isManual]
