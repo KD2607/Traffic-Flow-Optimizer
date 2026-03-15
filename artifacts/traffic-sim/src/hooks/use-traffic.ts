@@ -44,7 +44,7 @@ export function useLiveTraffic() {
 
   const handleManualInput = async (input: ManualTrafficInput) => {
     try {
-      const newData = await manualMutation.mutateAsync(input);
+      const newData = await manualMutation.mutateAsync({ data: input });
       setLiveData(newData);
     } catch (err) {
       console.error("Failed manual input:", err);
